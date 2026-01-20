@@ -2,187 +2,22 @@
 # Run: ralphy --yaml sprint2-tasks.yaml --parallel --max-parallel 3
 
 tasks:
-  # ═══════════════════════════════════════════════════════════════
-  # PHASE 1: Foundation (sequential - must complete before Phase 2)
-  # ═══════════════════════════════════════════════════════════════
-  
-  - title: |
-      2.1: SQL Query Validation Module
-      
-      Create src/sakila/utils/validation.py with:
-      - ValidationResult dataclass with is_valid: bool, error_message: str | None
-      - validate_query(sql: str) -> ValidationResult function that:
-        - Rejects non-SELECT statements (INSERT/UPDATE/DELETE/TRUNCATE/DROP)
-        - Rejects multi-statement queries (semicolon-separated)
-        - Rejects queries with dangerous SQL comments
-        - Rejects queries exceeding MAX_QUERY_LENGTH from config
-        - Handles case insensitivity (select/SELECT/Select)
-      
-      Create tests/test_validation.py with unit tests for all rejection cases.
-      
-      Run: pytest tests/test_validation.py -v
+  - title: "2.1: SQL Query Validation Module - Read specs/2.1.md AND COMMIT"
     parallel_group: 1
     
-  - title: |
-      2.2: Base execute_sql Tool Function
-      
-      Create src/sakila/tools/common.py with:
-      - ToolResult TypeAlias = dict[str, str | int | list[dict[str, Any]]]
-      - execute_sql(query: str, params: list | None = None) -> ToolResult
-      
-      Function must:
-      - Import and use validate_query from sakila.utils.validation
-      - Import get_connection from sakila.database.pool
-      - Use parameterized queries ($1, $2) for params
-      - Apply QUERY_TIMEOUT_SECONDS from settings
-      - Return ToolResult with keys: data, row_count, execution_time_ms
-      - Wrap asyncpg.PostgresError in DatabaseError with user-friendly message
-      
-      Create tests/test_tools_common.py with integration tests.
-      
-      Run: pytest tests/test_tools_common.py -v
+  - title: "2.2: Base execute_sql Tool Function - Read specs/2.2.md AND COMMIT"
     parallel_group: 2
 
-  # ═══════════════════════════════════════════════════════════════
-  # PHASE 2: Tool Modules (parallel - 3 agents work simultaneously)
-  # ═══════════════════════════════════════════════════════════════
-  
-  - title: |
-      2.3: Sales Tools Module
-      
-      Create src/sakila/tools/sales.py with these functions:
-      
-      All functions must:
-      - Import execute_sql from sakila.tools.common
-      - Import format_currency from sakila.utils.formatting
-      - Return ToolResult dict with data, row_count, execution_time_ms
-      - Validate parameters and raise QueryValidationError for invalid input
-      
-      Functions:
-      1. get_daily_revenue(date: str) -> ToolResult
-         - Validate YYYY-MM-DD format
-         - Query: SELECT COUNT(*), SUM(amount), AVG(amount) FROM payment WHERE DATE(payment_date) = $1
-      
-      2. get_revenue_by_film(start_date: str, end_date: str, limit: int = 10) -> ToolResult
-         - Validate dates and range (start <= end)
-         - Join: payment → rental → inventory → film
-         - Return: title, rating, rental_count, revenue ORDER BY revenue DESC
-      
-      3. get_revenue_by_store(store_id: int, start_date: str, end_date: str) -> ToolResult
-         - Validate store_id (1 or 2)
-         - Return: revenue, rental_count, avg_transaction
-      
-      4. get_top_customers(limit: int = 10, metric: str = 'spending') -> ToolResult
-         - Support metrics: 'spending', 'rentals'
-         - Return: name, email, store_id, metric_value
-      
-      5. get_payment_transactions(customer_id: int | None = None, start_date: str | None = None, end_date: str | None = None, limit: int = 50) -> ToolResult
-      
-      Create tests/test_tools_sales.py.
-      Run: pytest tests/test_tools_sales.py -v
+  # GROUP 2: Tool Modules (parallel - 3 agents work simultaneously)
+  - title: "2.3: Sales Tools Module - Read specs/2.3.md AND COMMIT"
     parallel_group: 3
     
-  - title: |
-      2.4: Inventory Tools Module
-      
-      Create src/sakila/tools/inventory.py with these functions:
-      
-      All functions must:
-      - Import execute_sql from sakila.tools.common
-      - Return ToolResult dict with data, row_count, execution_time_ms
-      - Validate parameters and raise QueryValidationError for invalid input
-      
-      Functions:
-      1. check_film_availability(film_title: str, store_id: int | None = None) -> ToolResult
-         - Use ILIKE for partial title match
-         - Use inventory_in_stock(inventory_id) PostgreSQL function
-         - Return: title, store_id, total_copies, available_copies
-      
-      2. get_inventory_status(store_id: int | None = None) -> ToolResult
-         - Return: total_inventory, currently_rented, available, breakdown_by_category
-      
-      3. get_low_stock_items(threshold: int = 3, store_id: int | None = None) -> ToolResult
-         - Find films with copies below threshold
-         - Include rental_demand (rental count)
-         - Order by: high demand + low stock first
-      
-      4. get_overdue_rentals() -> ToolResult
-         - Find: return_date IS NULL AND rental_date + rental_duration < NOW()
-         - Return: customer_name, email, phone, film_title, days_overdue
-         - Join: rental → customer → inventory → film
-      
-      5. search_films(title: str | None = None, category: str | None = None, rating: str | None = None, actor: str | None = None, max_length: int | None = None) -> ToolResult
-         - Combine filters with AND
-         - Return: film details with category and top 3 actors
-      
-      Create tests/test_tools_inventory.py.
-      Run: pytest tests/test_tools_inventory.py -v
+  - title: "2.4: Inventory Tools Module - Read specs/2.4.md AND COMMIT"
     parallel_group: 3
     
-  - title: |
-      2.5: Analytics Tools Module
-      
-      Create src/sakila/tools/analytics.py with these functions:
-      
-      All functions must:
-      - Import execute_sql from sakila.tools.common
-      - Import format_currency, format_date from sakila.utils.formatting
-      - Return ToolResult dict with data, row_count, execution_time_ms
-      
-      Functions:
-      1. get_actor_income_ranking(limit: int = 10) -> ToolResult
-         - Join: actor → film_actor → film → inventory → rental → payment
-         - Return: actor_name, film_count, total_rentals, total_revenue
-         - Order by revenue DESC
-      
-      2. get_category_performance() -> ToolResult
-         - Return: category_name, film_count, total_rentals, total_revenue, avg_revenue_per_film
-      
-      3. get_store_performance() -> ToolResult
-         - Return: store_id, location (city.city), manager (staff.first_name + last_name), customer_count, inventory_count, rental_count, revenue, revenue_per_item
-      
-      4. get_trend_analysis(metric: str, period: str, intervals: int = 6) -> ToolResult
-         - Validate metric: 'revenue', 'rentals', 'customers'
-         - Validate period: 'day', 'week', 'month'
-         - Return: time series with period_start, metric_value, change_from_previous
-      
-      5. get_staff_performance() -> ToolResult
-         - Return: staff_name, store_id, transaction_count, total_revenue, avg_transaction
-      
-      6. get_customer_insights(customer_id: int) -> ToolResult
-         - Return: total_rentals, total_spending, preferred_categories (top 3), rental_frequency, last_rental_date
-      
-      Create tests/test_tools_analytics.py.
-      Run: pytest tests/test_tools_analytics.py -v
+  - title: "2.5: Analytics Tools Module - Read specs/2.5.md AND COMMIT"
     parallel_group: 3
 
-  # ═══════════════════════════════════════════════════════════════
-  # PHASE 3: Integration Tests (after all tools complete)
-  # ═══════════════════════════════════════════════════════════════
-  
-  - title: |
-      2.6: Tools Integration Test Suite
-      
-      Create tests/test_tools_integration.py with comprehensive tests:
-      
-      Test structure:
-      - Import all tool functions from sakila.tools.sales, .inventory, .analytics
-      - Use pytest fixtures: db_pool, db_connection from conftest.py
-      - Mark all tests with @pytest.mark.integration
-      
-      Test cases for EVERY tool function:
-      1. Returns ToolResult with correct structure (data, row_count, execution_time_ms)
-      2. Results are JSON-serializable (json.dumps works)
-      3. Invalid parameters raise QueryValidationError with clear message
-      4. Empty results return empty list, not error
-      5. Edge cases: boundary dates, special characters in search, zero results
-      6. Performance: each tool completes in < 2 seconds
-      
-      Specific scenarios to test:
-      - get_daily_revenue('2005-05-25') returns known revenue from Sakila data
-      - search_films(title='Academy') finds 'Academy Dinosaur'
-      - get_overdue_rentals() handles case with no overdue items
-      - get_trend_analysis with invalid metric raises ValidationError
-      
-      Run: pytest tests/test_tools_integration.py -v --cov=sakila.tools
+  # GROUP 3: Integration Tests
+  - title: "2.6: Tools Integration Test Suite - Read specs/2.6.md AND COMMIT"
     parallel_group: 4
