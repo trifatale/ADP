@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff
+
+      - name: Run ruff linting
+        run: ruff check .
+
+      - name: Run ruff format check
+        run: ruff format --check .
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run mypy
+        run: mypy src/
+
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: sakila
+          POSTGRES_USER: sakila
+          POSTGRES_PASSWORD: sakila
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Initialize Sakila database
+        env:
+          PGPASSWORD: sakila
+        run: |
+          sudo apt-get install -y postgresql-client
+          psql -h localhost -U sakila -d sakila -f scripts/init-sakila.sql
+          psql -h localhost -U sakila -d sakila -f scripts/insert-data.sql
+
+      - name: Run unit tests
+        env:
+          DATABASE_URL: postgresql://sakila:sakila@localhost:5432/sakila
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'sk-test-key-placeholder' }}
+        run: pytest tests/ -m unit -v
+
+      - name: Run integration tests
+        if: ${{ env.OPENAI_API_KEY != '' }}
+        env:
+          DATABASE_URL: postgresql://sakila:sakila@localhost:5432/sakila
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          RUN_INTEGRATION_TESTS: "true"
+        run: pytest tests/ -m integration -v
+
+      - name: Run all tests with coverage
+        env:
+          DATABASE_URL: postgresql://sakila:sakila@localhost:5432/sakila
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'sk-test-key-placeholder' }}
+          RUN_INTEGRATION_TESTS: ${{ secrets.OPENAI_API_KEY != '' && 'true' || 'false' }}
+        run: pytest tests/ --cov=sakila --cov-report=xml --cov-report=term-missing --cov-fail-under=80
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": ["@tarquinen/opencode-dcp@latest"],
+  "mcp": {
+    "tldr": {
+      "type": "local",
+      "command": ["tldr-mcp", "--project", "/Users/admin/Desktop/projekti/ADP"],
+      "enabled": true
+    }
+  }
+}
